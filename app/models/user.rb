@@ -22,6 +22,7 @@ class User < ApplicationRecord
   end
 
   belongs_to :family
+  has_one :zakat_setting, dependent: :destroy
   belongs_to :last_viewed_chat, class_name: "Chat", optional: true
   belongs_to :default_account, class_name: "Account", optional: true
   has_many :sessions, dependent: :destroy
