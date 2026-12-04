@@ -43,6 +43,35 @@ class ZakatEstimateTest < ActiveSupport::TestCase
     assert_nil result.amount
   end
 
+  test "tracks a backdated transaction through Sure's balance materializer" do
+    account = @user.family.accounts.create!(
+      owner: @user, name: "Zakat savings", balance: 0, currency: "USD",
+      accountable: Depository.new(subtype: "savings")
+    )
+    @settings.update!(selected_account_ids: [ account.id ])
+    account.entries.create!(
+      name: "Opening balance", date: @date - 2.days, amount: 5000, currency: "USD",
+      entryable: Valuation.new(kind: "opening_anchor")
+    )
+    Balance::Materializer.new(account, strategy: :forward).materialize_balances
+    assert_equal :below_nisab, @settings.estimate.status
+
+    transaction = account.entries.create!(
+      name: "Deposit", date: @date - 1.day, amount: -5000, currency: "USD",
+      entryable: Transaction.new
+    )
+    Balance::Materializer.new(account, strategy: :forward).materialize_balances
+    assert_equal 250, @settings.estimate.amount
+
+    transaction.update!(amount: -2000)
+    Balance::Materializer.new(account, strategy: :forward).materialize_balances
+    assert_equal 175, @settings.estimate.amount
+
+    transaction.destroy!
+    Balance::Materializer.new(account, strategy: :forward).materialize_balances
+    assert_equal :below_nisab, @settings.estimate.status
+  end
+
   test "uses the assessment date for currency conversion and flags an unavailable rate" do
     @settings.currency = "EUR"
     @account.balances.create!(date: @date, balance: 10_000)
