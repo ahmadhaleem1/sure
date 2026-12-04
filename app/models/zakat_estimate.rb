@@ -13,6 +13,9 @@ class ZakatEstimate
     accounts = ZakatSetting.eligible_accounts(@settings.user)
       .where(id: @settings.selected_account_ids).alphabetically.to_a
     return result(:invalid_settings) unless accounts.size == @settings.selected_account_ids.uniq.size
+    if accounts.any? { |account| account.owner_id != @settings.user_id && !Array(@settings.full_balance_account_ids).include?(account.id) }
+      return result(:invalid_settings)
+    end
 
     balances = Balance.where(account_id: accounts.map(&:id), date: @settings.assessment_date)
       .index_by { |balance| [ balance.account_id, balance.currency ] }

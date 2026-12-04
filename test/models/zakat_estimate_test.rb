@@ -9,9 +9,31 @@ class ZakatEstimateTest < ActiveSupport::TestCase
       selected_account_ids: [ @account.id ],
       assessment_date: @date,
       currency: "USD",
+      nisab_standard: "gold",
       nisab_amount: 6000,
       hawl_confirmed: true
     )
+  end
+
+  test "requires a gold or silver standard" do
+    @settings.nisab_standard = nil
+    assert_equal :invalid_settings, @settings.estimate.status
+
+    @settings.update!(nisab_standard: "silver")
+    assert_equal "silver", @settings.reload.nisab_standard
+  end
+
+  test "requires a declaration for a shared account before including its balance" do
+    @account.balances.create!(date: @date, balance: 10_000)
+    settings = @settings.dup
+    settings.user = users(:family_member)
+
+    assert_equal :invalid_settings, settings.estimate.status
+    assert settings.errors[:full_balance_account_ids].present?
+
+    settings.full_balance_account_ids = [ @account.id ]
+    settings.save!
+    assert_equal 250, settings.reload.estimate.amount
   end
 
   test "uses the full qualifying balance when it equals or exceeds nisab" do
